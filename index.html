@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>桌面陪伴宠物 · Windows 桌宠项目</title>
+<style>
+/* ===== 配色变量：全部取自龙宝 {dance}3.png 身上的颜色 ===== */
+:root {
+  --green:      #CBEFAB;  /* 身体浅绿 */
+  --green-deep: #A9DC7C;  /* 深一点的绿，用于 hover */
+  --yellow:     #FDE361;  /* 角与肚皮的黄 */
+  --pink:       #FDB1AD;  /* 腮红粉 */
+  --brown:      #46302E;  /* 描边深棕，作为主文字色 */
+  --brown-soft: #7A6A63;  /* 淡化棕，作为次要文字色 */
+  --cream:      #FFFBEF;  /* 奶白 */
+}
+
+/* ===== 基础样式 ===== */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: linear-gradient(135deg, #F3FAE8 0%, var(--cream) 100%);
+  color: var(--brown);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ===== 顶部标题区 ===== */
+.hero { text-align: center; padding: 60px 20px 36px; }
+.hero h1 { font-size: 2.2rem; color: var(--brown); margin-bottom: 12px; }
+.hero p { max-width: 640px; margin: 0 auto 24px; color: var(--brown-soft); }
+.btn {
+  display: inline-block;
+  background: var(--green);
+  color: var(--brown);
+  text-decoration: none;
+  padding: 12px 28px;
+  border-radius: 999px;
+  font-weight: 600;
+  box-shadow: 0 4px 0 var(--green-deep);
+  transition: transform .2s, background .2s;
+}
+.btn:hover { background: var(--green-deep); transform: translateY(-2px); }
+.note { font-size: .85rem; color: var(--brown-soft); margin-top: 14px; }
+
+/* ===== 动作卡片区 ===== */
+main { max-width: 1100px; margin: 0 auto; padding: 0 20px 60px; }
+.section-title { text-align: center; font-size: 1.5rem; color: var(--brown); margin-bottom: 28px; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 20px;
+}
+.card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 6px 20px rgba(70, 48, 46, .08);
+  text-align: center;
+  transition: transform .2s;
+}
+.card:hover { transform: translateY(-4px); }
+.preview {
+  height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #F6FBE9;
+  border-radius: 12px;
+  overflow: hidden;
+  position: relative;
+}
+.preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.ph { display: none; color: #A99C8F; font-size: .9rem; }
+.title { margin-top: 12px; font-weight: 600; color: var(--brown); }
+.dir { font-size: .72rem; color: #A99C8F; }
+.trigger { margin-top: 6px; font-size: .82rem; color: var(--brown-soft); }
+
+/* ===== 底部信息 ===== */
+footer {
+  background: #fff;
+  padding: 32px 20px;
+  text-align: center;
+  color: var(--brown-soft);
+  font-size: .9rem;
+  border-top: 1px solid #E8F0D8;
+}
+footer h3 { color: var(--brown); margin-bottom: 12px; }
+footer p { margin: 4px 0; }
+footer a { color: var(--brown); }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <h1>桌面陪伴宠物 · 梦叽龙宝</h1>
+  <p>KPL 梦之队选手清融（Rong）的梦叽龙宝。一只住在你桌面上的小青龙，会呼吸、会睡觉、会跳舞，还会朝你的鼠标慢慢走过来。右键菜单和它互动，左键按住就能把它拖到任何地方。</p>
+  <!-- 下载按钮：下方脚本会把链接填进这里 -->
+  <a id="downloadBtn" class="btn" href="#">下载 v1.0 压缩包</a>
+  <p class="note">压缩包包含：pet.exe、pet.c、动作文件夹等</p>
+</header>
+
+<main>
+  <h2 class="section-title">动作预览</h2>
+  <!-- 卡片由 JS 自动生成 -->
+  <div id="grid" class="grid"></div>
+</main>
+
+<footer>
+  <h3>项目信息</h3>
+  <p>源码：C 语言 · Win32 API · GDI+（单文件 pet.c）</p>
+  <p>编译环境：MinGW-w64 / MSVC，需链接 gdiplus</p>
+  <p>版本：v1.0 · 帧间隔 100ms · 30% 概率走动 · 缩放 0.5~3 倍</p>
+  <p><a href="#">项目源码仓库（自行替换）</a></p>
+</footer>
+
+<script>
+/* ============================================================
+   1. 下载链接：只改这一行即可换成你自己的 GitHub 地址
+   ============================================================ */
+const DOWNLOAD_URL = "https://github.com/你的用户名/你的仓库名/releases/download/v1.0/desktop_pet_v1.0.zip";
+document.getElementById("downloadBtn").href = DOWNLOAD_URL;
+
+/* ============================================================
+   2. 动作配置表
+      dir    = 素材文件夹名（也是文件名前缀，如 frame/frame1.png）
+      name   = 卡片上显示的中文名
+      trigger= 触发条件说明
+      fallback = 备用文件夹名（第一帧找不到时自动尝试）
+      注意：No 是大写 N；lixoaolong 按你要求保持这个拼写，
+            同时兼容实际目录 lixiaolong。
+   ============================================================ */
+const ACTIONS = [
+  { dir: "frame",       name: "待机呼吸",   trigger: "默认待机，循环呼吸" },
+  { dir: "sleep",       name: "睡眠",       trigger: "鼠标 20 秒无动作触发；鼠标一动醒来回 frame" },
+  { dir: "baby",        name: "给爱心",     trigger: '右键「给爱心」，播放 3 秒后回待机' },
+  { dir: "sugar",       name: "给棒棒糖",   trigger: '右键「给棒棒糖」，播放 3 秒后回待机' },
+  { dir: "dance",       name: "跳舞",       trigger: '右键「跳个舞」或闲置随机触发' },
+  { dir: "juguangdeng", name: "聚光灯",     trigger: '右键「聚光灯」或闲置随机触发' },
+  { dir: "lixoaolong",  fallback: "lixiaolong", name: "李小龙", trigger: '右键「李小龙」或闲置随机触发' },
+  { dir: "meizhuang",   name: "美妆中",     trigger: '右键「美妆中」或闲置随机触发' },
+  { dir: "go",          name: "走动",       trigger: "左键拖动 / 待机概率触发，朝鼠标方向移动" },
+  { dir: "No",          name: "拒绝",       trigger: "左键拖动时随机触发" },
+  { dir: "cry",         name: "退出陪伴",   trigger: '右键「退出陪伴」，播完关闭程序' }
+];
+
+/* 每帧显示时长，和 C 程序保持一致 */
+const FRAME_DELAY = 100;
+
+/* ============================================================
+   3. 自动轮播核心逻辑
+      思路：从 1.png 开始按顺序加载，不预设总帧数。
+      命名自动兼容两种：{动作名}N.png（你目前的格式）和 动作名N.png。
+      - 加载成功：记住最大有效帧，等 100ms 放下一帧；
+      - 非首帧失败：说明到头了，记住上限并回到第 1 帧；
+      - 首帧失败：先换命名格式，再试备用文件夹，都失败才显示占位。
+   ============================================================ */
+function startPreview(imgEl, phEl, action) {
+  let frame = 1;          // 当前帧序号
+  let dir = action.dir;   // 当前使用的文件夹名
+  let braced = true;      // 当前命名格式：true={名}N.png，false=名N.png
+  let maxFrame = 0;       // 已探测到的最大有效帧
+  let probed = false;     // 是否已探测到末尾
+  let triedFallback = false;
+
+  function load() {
+    const name = braced ? "{" + dir + "}" + frame : dir + frame;
+    imgEl.src = "assets/" + dir + "/" + name + ".png";
+  }
+
+  imgEl.onerror = function () {
+    if (frame === 1) {
+      // 第一帧打不开：先换命名格式（{名}1.png <-> 名1.png）
+      if (braced) {
+        braced = false;
+        load();
+        return;
+      }
+      // 两种格式都试过：再试备用文件夹拼写（lixoaolong -> lixiaolong）
+      if (!triedFallback && action.fallback) {
+        triedFallback = true;
+        dir = action.fallback;
+        braced = true;
+        load();
+        return;
+      }
+      // 全部失败：隐藏图片，显示占位
+      imgEl.style.display = "none";
+      phEl.style.display = "block";
+      return;
+    }
+    // 非首帧失败 = 碰到末尾，记下上限并回到第 1 帧
+    probed = true;
+    maxFrame = frame - 1;
+    frame = 1;
+    load();
+  };
+
+  imgEl.onload = function () {
+    if (frame > maxFrame) maxFrame = frame;
+    setTimeout(function () {
+      // 已知到末尾就直接循环，不再请求不存在的图片
+      frame = (probed && frame >= maxFrame) ? 1 : frame + 1;
+      load();
+    }, FRAME_DELAY);
+  };
+
+  load();
+}
+
+/* ============================================================
+   4. 生成所有卡片
+   ============================================================ */
+const grid = document.getElementById("grid");
+ACTIONS.forEach(function (a) {
+  const card = document.createElement("div");
+  card.className = "card";
+
+  const box = document.createElement("div");
+  box.className = "preview";
+  const img = document.createElement("img");
+  img.alt = a.name;
+  const ph = document.createElement("div");
+  ph.className = "ph";
+  ph.textContent = "暂无预览素材";
+  box.appendChild(img);
+  box.appendChild(ph);
+
+  const title = document.createElement("div");
+  title.className = "title";
+  title.textContent = a.name;
+
+  const dir = document.createElement("div");
+  dir.className = "dir";
+  dir.textContent = a.dir;
+
+  const desc = document.createElement("div");
+  desc.className = "trigger";
+  desc.textContent = a.trigger;
+
+  card.appendChild(box);
+  card.appendChild(title);
+  card.appendChild(dir);
+  card.appendChild(desc);
+  grid.appendChild(card);
+
+  startPreview(img, ph, a);
+});
+</script>
+</body>
+</html>
