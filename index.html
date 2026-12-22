@@ -151,46 +151,51 @@ const FRAME_DELAY = 100;
 /* ============================================================
    3. 自动轮播核心逻辑
       思路：从 1.png 开始按顺序加载，不预设总帧数。
-      命名自动兼容两种：{动作名}N.png（你目前的格式）和 动作名N.png。
-      - 加载成功：记住最大有效帧，等 100ms 放下一帧；
-      - 非首帧失败：说明到头了，记住上限并回到第 1 帧；
-      - 首帧失败：先换命名格式，再试备用文件夹，都失败才显示占位。
+      首帧会依次尝试所有「路径 × 命名 × 拼写」组合，找到能用的就固定下来，
+      之后每帧都沿用同一组合，直到下一帧加载失败（到末尾）回到第 1 帧。
    ============================================================ */
+/* 生成所有可能的首帧路径组合（路径 × 命名 × 拼写） */
+function makeCandidates(action) {
+  const list = [];
+  const dirs = action.fallback ? [action.dir, action.fallback] : [action.dir];
+  const prefixes = ["assets/", ""];   // 兼容 assets 子目录和仓库根目录两种放法
+  dirs.forEach(function (d) {
+    prefixes.forEach(function (p) {
+      list.push({ dir: d, braced: true,  prefix: p });
+      list.push({ dir: d, braced: false, prefix: p });
+    });
+  });
+  return list;
+}
+
 function startPreview(imgEl, phEl, action) {
   let frame = 1;          // 当前帧序号
-  let dir = action.dir;   // 当前使用的文件夹名
-  let braced = true;      // 当前命名格式：true={名}N.png，false=名N.png
+  let combo = null;       // 当前正在尝试的路径组合
+  let found = false;      // 是否已找到能用的组合
+  let candidates = makeCandidates(action);
+  let tryIndex = 0;       // 当前尝试到第几种组合
   let maxFrame = 0;       // 已探测到的最大有效帧
   let probed = false;     // 是否已探测到末尾
-  let triedFallback = false;
 
   function load() {
-    const name = braced ? "{" + dir + "}" + frame : dir + frame;
-    imgEl.src = "assets/" + dir + "/" + name + ".png";
+    const name = combo.braced ? "{" + combo.dir + "}" + frame : combo.dir + frame;
+    imgEl.src = combo.prefix + combo.dir + "/" + name + ".png";
   }
 
   imgEl.onerror = function () {
-    if (frame === 1) {
-      // 第一帧打不开：先换命名格式（{名}1.png <-> 名1.png）
-      if (braced) {
-        braced = false;
+    if (!found && frame === 1) {
+      // 探测阶段：首帧没打开，换下一种组合再试
+      if (tryIndex < candidates.length) {
+        combo = candidates[tryIndex++];
         load();
-        return;
+      } else {
+        // 全试完都不行：隐藏图片，显示占位
+        imgEl.style.display = "none";
+        phEl.style.display = "block";
       }
-      // 两种格式都试过：再试备用文件夹拼写（lixoaolong -> lixiaolong）
-      if (!triedFallback && action.fallback) {
-        triedFallback = true;
-        dir = action.fallback;
-        braced = true;
-        load();
-        return;
-      }
-      // 全部失败：隐藏图片，显示占位
-      imgEl.style.display = "none";
-      phEl.style.display = "block";
       return;
     }
-    // 非首帧失败 = 碰到末尾，记下上限并回到第 1 帧
+    // 已确定组合后，某帧失败 = 碰到末尾，回到第 1 帧循环
     probed = true;
     maxFrame = frame - 1;
     frame = 1;
@@ -198,6 +203,7 @@ function startPreview(imgEl, phEl, action) {
   };
 
   imgEl.onload = function () {
+    found = true;           // 锁定这个组合，后面都用它
     if (frame > maxFrame) maxFrame = frame;
     setTimeout(function () {
       // 已知到末尾就直接循环，不再请求不存在的图片
@@ -206,6 +212,8 @@ function startPreview(imgEl, phEl, action) {
     }, FRAME_DELAY);
   };
 
+  // 先取第一种组合开始试
+  combo = candidates[tryIndex++];
   load();
 }
 
